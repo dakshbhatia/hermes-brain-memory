@@ -1,0 +1,10 @@
+{
+  "name": "brain-memory",
+  "label": "Brain Memory",
+  "icon": "Brain",
+  "version": "0.3.0",
+  "tab": {"path": "/brain", "position": "after:memory"},
+  "slots": ["header-right"],
+  "entry": "index.js",
+  "api": "plugin_api.py"
+}
