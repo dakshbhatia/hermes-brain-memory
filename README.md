@@ -12,6 +12,10 @@ hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --
 
 For a named profile, pass `--profile NAME` before `plugins` and use the same profile for the dashboard and chat. Hermes treats this repository as a custom Git source. The v0.3.0 GitHub release includes a portable Git bundle of the same plugin commit, plus its SHA-256.
 
+## Hermes Marketplace status
+
+Version 0.3.0 is available as a custom Git installation. It stores its scoped approval material in the personal Hermes profile. The [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) requires a Hermes-owned credential route for a listed plugin. Our [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222) tracks the supported profile-scoped credential flow needed for catalog admission.
+
 ## Connect a workspace
 
 1. Have the workspace operator configure the running Hermes host with `BRAIN_PAIRING_ISSUER` set to the workspace's HTTPS enrollment origin. A loopback HTTP origin on `127.0.0.1` is supported for local development. The built-in origin is `https://brain.new`. Hosted enrollment availability depends on the workspace deployment.
