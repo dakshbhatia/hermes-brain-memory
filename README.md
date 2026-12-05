@@ -18,7 +18,7 @@ Version 0.3.0 is available as a custom Git installation. It stores its scoped ap
 
 ## Connect a workspace
 
-1. Have the workspace operator configure the running Hermes host with `BRAIN_PAIRING_ISSUER` set to the workspace's HTTPS enrollment origin. A loopback HTTP origin on `127.0.0.1` is supported for local development. The built-in origin is `https://brain.new`. Hosted enrollment availability depends on the workspace deployment.
+1. Hosted workspaces use `https://brain.new` by default. If your workspace runs a private issuer, set `BRAIN_PAIRING_ISSUER` to its HTTPS origin before starting Hermes. Local development also supports HTTP on `127.0.0.1`. [Hosted setup guide](https://brain.new/integrations/hermes/)
 2. Start or restart `hermes dashboard`. The plugin creates a public setup descriptor at `$HERMES_HOME/brain-memory/setup.json`. The operator uses it to issue an invitation bound to this installation, person and project. The operator can deliver that invitation to the profile or send its private link to the intended recipient.
 3. In the Hermes dashboard, choose **Add Brain** and approve the displayed workspace, person and project. If your operator sent a private link, open it in the browser holding your invitation.
 4. After the issuer confirms the connection, start a new foreground `hermes --cli chat` in this profile. Save a preference in one chat, then ask about it in another. The answer depends on what the configured model does with the cited passages.
