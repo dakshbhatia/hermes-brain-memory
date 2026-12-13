@@ -215,25 +215,84 @@ def retire_staged(root, state):
     (root / "brain-binding.json").unlink()
 
 
+# The sha256 of every file each earlier release wrote to plugins/brain. The tests derive
+# these from the published bundles. Only a directory matching one of them is replaced.
+EARLIER_PROVIDERS = {
+    "0.3.0": {"__init__.py": "89787dd38ade887c015cd47d34881706f98ce00e49b0b50d8d4f46c1a7687dd7",
+              "brain.py": "78a24f0a0389a8fad829bf6fa0385875ad4498db3dc31253771bb5a157935b0f",
+              "brain-native-provider": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+              "plugin.yaml": "31701a1717abe4e5f8c8de3d32b44078846044506c33959bab36bd4af6436283"},
+    "0.3.1": {"__init__.py": "89787dd38ade887c015cd47d34881706f98ce00e49b0b50d8d4f46c1a7687dd7",
+              "brain.py": "6099267d36a6f8d750caa7eadaa4eab1588b7a37a76f963746a590b456e9e64e",
+              "brain-native-provider": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+              "plugin.yaml": "41c6279ecdcc62ce081c332afe7320684ed287a0ee56990b6bf8c3ca3d20dea7"},
+}
+BYTECODE = re.compile(r"(__init__|brain)\.[A-Za-z0-9_.-]+\.pyc")
+
+
+def earlier_provider(directory):
+    """True only for a directory holding exactly the files one earlier Brain release wrote."""
+    if directory.is_symlink() or not directory.is_dir():
+        return False
+    found = {}
+    for entry in directory.iterdir():
+        if entry.name == "__pycache__" and not entry.is_symlink() and entry.is_dir():
+            # Bytecode Python wrote when Hermes loaded that provider. Nothing else may sit there.
+            if any(p.is_symlink() or not p.is_file() or not BYTECODE.fullmatch(p.name) for p in entry.iterdir()):
+                return False
+            continue
+        if entry.is_symlink() or not entry.is_file():
+            return False
+        found[entry.name] = hashlib.sha256(entry.read_bytes()).hexdigest()
+    return found in EARLIER_PROVIDERS.values()
+
+
 def publish_provider(root):
     # The normal plugin manager enables this dashboard plugin before personal consent.
     # Only an approved profile receives the separately selected Hermes memory backend.
     directory = root.parent / "plugins/brain"
     files = {"__init__.py": (PLUGIN / "provider/__init__.py").read_bytes(),
              "brain.py": (PLUGIN / "runtime.py").read_bytes(), "brain-native-provider": b"1\n",
-             "plugin.yaml": b"name: brain\nversion: 0.3.1\nkind: backend\n"}
+             "plugin.yaml": b"name: brain\nversion: 0.3.2\nkind: backend\n"}
     if directory.exists() or directory.is_symlink():
-        if (directory.is_symlink() or not directory.is_dir()
+        if not (directory.is_symlink() or not directory.is_dir()
                 or any((directory / k).is_symlink() or not (directory / k).is_file()
                        or (directory / k).read_bytes() != v for k, v in files.items())):
+            return
+        # Never overwrite a provider Brain did not write, or one someone edited.
+        if not earlier_provider(directory):
             raise ValueError("This Hermes profile has a different Brain provider.")
-        return
     with tempfile.TemporaryDirectory(dir=directory.parent) as stage:
         payload = Path(stage) / "provider"
         payload.mkdir(mode=0o700)
         for name, value in files.items():
             (payload / name).write_bytes(value)
-        payload.rename(directory)
+        if not directory.exists() and not directory.is_symlink():
+            payload.rename(directory)
+            return
+        # Move the earlier release aside, check it again, then put the new one in its place.
+        previous = Path(stage) / "previous"
+        directory.rename(previous)
+        try:
+            if not earlier_provider(previous):
+                raise ValueError("This Hermes profile has a different Brain provider.")
+            payload.rename(directory)
+        except BaseException:
+            previous.rename(directory)
+            raise
+
+
+def refresh_provider(root):
+    """Give a connected profile this release's provider when an earlier Brain release wrote its files.
+
+    The binding, credential, selected provider and consent stay exactly as they were.
+    Anything else in plugins/brain is left alone, and a failure keeps the earlier provider.
+    """
+    if earlier_provider(root.parent / "plugins/brain"):
+        try:
+            publish_provider(root)
+        except (OSError, ValueError):
+            pass
 
 
 def provider_available(root):
@@ -266,6 +325,7 @@ def setup(*, poll=False, retry=False, launch=False):
         pending = root / "pending.json"
         bound = (root / "brain-binding.json").is_file() or (root.parent / "plugins/brain/brain-binding.json").is_file()
         if bound and not pending.is_file():
+            refresh_provider(root)
             return {"status": "connected" if active == "brain" else "disabled"}
         if active not in ("", "brain", "default", "builtin", "built-in", "none"):
             return {"status": "other_provider"}
