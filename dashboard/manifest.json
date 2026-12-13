@@ -2,7 +2,7 @@
   "name": "brain-memory",
   "label": "Brain Memory",
   "icon": "Brain",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "tab": {"path": "/brain", "position": "after:memory"},
   "slots": ["header-right"],
   "entry": "index.js",
