@@ -170,7 +170,7 @@ class Settings:
         missing = [name for name in cls.NAMES if not env.get(name)]
         if missing:
             raise BrainError("Set " + ", ".join(missing) + " in the local process environment. "
-                             f"{INSTALL_URL} shows how; access is by request at https://brain.new/?for=api.")
+                             f"{INSTALL_URL} shows how; get a key at https://api.brain.new/developers/.")
         base, key, person, project = (env[name] for name in cls.NAMES)
         if not re.fullmatch(r"[!-~]+", key):
             raise BrainError("BRAIN_API_KEY must contain only visible ASCII characters.")

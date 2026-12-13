@@ -221,7 +221,7 @@ def publish_provider(root):
     directory = root.parent / "plugins/brain"
     files = {"__init__.py": (PLUGIN / "provider/__init__.py").read_bytes(),
              "brain.py": (PLUGIN / "runtime.py").read_bytes(), "brain-native-provider": b"1\n",
-             "plugin.yaml": b"name: brain\nversion: 0.3.0\nkind: backend\n"}
+             "plugin.yaml": b"name: brain\nversion: 0.3.1\nkind: backend\n"}
     if directory.exists() or directory.is_symlink():
         if (directory.is_symlink() or not directory.is_dir()
                 or any((directory / k).is_symlink() or not (directory / k).is_file()
