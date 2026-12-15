@@ -1,24 +1,24 @@
 # Brain Memory for Hermes Agent
 
-Brain lets a personal Hermes CLI session recall cited passages from earlier conversations. Connecting requires a workspace operator who can issue a Brain invitation for this profile and an explicit approval from its owner.
+Recall cited passages from earlier personal Hermes CLI chats through a hosted Brain workspace. You need an invitation from the workspace operator and the profile owner’s approval. For on-device storage, use [Brain Local Memory](https://github.com/dakshbhatia/hermes-brain-local-memory).
 
 ## Install
 
-Use the stock Hermes plugin manager. This release was tested with Nous Research Hermes Agent v0.23.6 on macOS. The Python plugin also supports Linux. It requires an in-process personal profile and uses the Hermes web dashboard.
+Install [0.3.3](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.3) in a personal Hermes profile on macOS or Linux. The plugin runs in the Hermes process and uses the web dashboard. The command pins the release because the default branch still contains an older plugin.
 
 ```sh
-hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref ebf10a872cebc641447d8e79721942247701a8c7 --enable
+hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref 3ae04b34ecefb909b8886bf87a6796a3b227030b --enable
 ```
 
-For a named profile, pass `--profile NAME` before `plugins` and use the same profile for the dashboard and chat. Hermes treats this repository as a custom Git source. The v0.3.0 GitHub release includes a portable Git bundle of the same plugin commit, plus its SHA-256.
+For a named profile, pass `--profile NAME` before `plugins`. Use the same profile for the dashboard and chat. To upgrade an existing Git installation, add `--force` before `--ref`, then restart Hermes. The release also includes a portable Git bundle and its SHA-256 checksum.
 
 ## Hermes Marketplace status
 
-Version 0.3.0 is available as a custom Git installation. It stores its scoped approval material in the personal Hermes profile. The [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) requires a Hermes-owned credential route for a listed plugin. Our [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222) tracks the supported profile-scoped credential flow needed for catalog admission.
+The hosted plugin is available through Git. It stores the workspace grant in your profile. [Catalog admission](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) depends on [Hermes support for profile-scoped grants](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222).
 
 ## Connect a workspace
 
-1. Hosted workspaces use `https://brain.new` by default. If your workspace runs a private issuer, set `BRAIN_PAIRING_ISSUER` to its HTTPS origin before starting Hermes. Local development also supports HTTP on `127.0.0.1`. [Hosted setup guide](https://brain.new/integrations/hermes/)
+1. Hosted workspaces use `https://brain.new` by default. If your workspace runs a private issuer, set `BRAIN_PAIRING_ISSUER` to its HTTPS origin before starting Hermes. Local development also supports HTTP on `127.0.0.1`. [Hosted setup guide](https://brain.new/integrations/hermes/#connect)
 2. Start or restart `hermes dashboard`. The plugin creates a public setup descriptor at `$HERMES_HOME/brain-memory/setup.json`. The operator uses it to issue an invitation bound to this installation, person and project. The operator can deliver that invitation to the profile or send its private link to the intended recipient.
 3. In the Hermes dashboard, choose **Add Brain** and approve the displayed workspace, person and project. If your operator sent a private link, open it in the browser holding your invitation.
 4. After the issuer confirms the connection, start a new foreground `hermes --cli chat` in this profile. Save a preference in one chat, then ask about it in another. The answer depends on what the configured model does with the cited passages.
@@ -29,7 +29,11 @@ If the profile already uses another external memory provider, decide whether to 
 
 Enabling the plugin starts an outbound enrollment check to the configured issuer. It sends the host type, request identifier and private verifier, and confirms readiness after approval. A temporary outage backs off polling. The public setup descriptor contains a challenge. The verifier, private invitation and resulting scoped API grant stay in owner-only files under `$HERMES_HOME/brain-memory/`. The authenticated dashboard launch action can retrieve the private invitation. After approval, the plugin installs its bundled provider under `$HERMES_HOME/plugins/brain/` and asks Hermes to select it for this profile.
 
-During eligible human turns in the local CLI, the provider queries the approved Brain API for up to 2,048 UTF-8 bytes of cited memory and includes those passages in the model context. It sends the user's message to Brain for retention after the turn. It redacts recognized credential patterns before these requests. The saved message may contain other personal information. Data sources and model recipients depend on the approved workspace and the profile's chosen models. Group chats, bot messages, slash commands, delegated runs and unattended jobs do not qualify for automatic capture. A save with an uncertain network outcome is never automatically replayed.
+For an eligible personal CLI turn, the plugin sends a search query from your prompt to the approved Brain API. Your configured model can receive up to 2,048 UTF-8 bytes of cited passages.
+
+By default, Brain saves only your prompt after the turn. To include the final Hermes reply, set `BRAIN_SAVE_REPLIES=1` in the profile environment before starting Hermes. The plugin saves a reply only after the prompt is saved.
+
+The plugin redacts recognized credentials before sending text. Other personal information can remain. Automatic capture excludes group chats, bot messages, slash commands, delegated runs and unattended jobs. If the outcome of a save is unknown, the plugin does not retry it automatically.
 
 ## Disconnect
 
