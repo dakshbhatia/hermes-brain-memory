@@ -1,5 +1,9 @@
 # Brain Memory for Hermes Agent · Hosted workspaces
 
+Brain is memory for AI agents and apps: every line it recalls opens the exact words it came from.
+
+No invitation? Run `hermes plugins install brain-local-memory --enable` for memory on this device.
+
 Use this plugin when a workspace operator has invited your personal Hermes profile.
 After you approve, Brain saves eligible prompts in the workspace and supplies cited
 passages to your model in later CLI chats. For memory on this device without an
