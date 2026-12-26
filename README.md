@@ -27,17 +27,17 @@ reads and saves. The SDK usage switch does not disconnect a workspace.
 
 ## Install
 
-Use the stock Hermes plugin manager. Use a personal profile with in-process plugins and the Hermes web dashboard on macOS or Linux. The command pins the [v0.3.3 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.3) by commit.
+Use the stock Hermes plugin manager. Use a personal profile with in-process plugins and the Hermes web dashboard on macOS or Linux. The command pins the [v0.3.5 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.5) by commit.
 
 ```sh
-hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref 3ae04b34ecefb909b8886bf87a6796a3b227030b --enable
+hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref fc75af0b2e9b28514d0c4adde1eb070ead4ee9a5 --enable
 ```
 
-For a named profile, pass `--profile NAME` before `plugins` and use the same profile for the dashboard and chat. Hermes treats this repository as a custom Git source. The v0.3.3 GitHub release includes a portable Git bundle of the same plugin commit, plus its SHA-256.
+For a named profile, pass `--profile NAME` before `plugins` and use the same profile for the dashboard and chat. Hermes treats this repository as a custom Git source. The v0.3.5 GitHub release includes a portable Git bundle of the same plugin commit, plus its SHA-256.
 
 ## Hermes Marketplace status
 
-Version 0.3.3 is available as a custom Git installation. It stores its scoped approval material in the personal Hermes profile. The [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) requires a Hermes-owned credential route for a listed plugin. Our [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222) tracks the supported profile-scoped credential flow needed for catalog admission.
+Version 0.3.5 is available as a custom Git installation. It stores its scoped approval material in the personal Hermes profile. The [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) requires a Hermes-owned credential route for a listed plugin. Our [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222) tracks the supported profile-scoped credential flow needed for catalog admission.
 
 ## Connect a workspace
 
