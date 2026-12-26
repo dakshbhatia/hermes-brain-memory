@@ -26,6 +26,9 @@ from . import brain as client
 
 LOG = logging.getLogger(__name__)
 CONFIG = ("BRAIN_API_BASE_URL", "BRAIN_API_KEY", "BRAIN_PERSON", "BRAIN_PROJECT")
+# Off by default: only the person's prompts are saved. BRAIN_SAVE_REPLIES=1 in the profile saves the agent's
+# final replies too, which sends them to the hosted service.
+SAVE_REPLIES = "BRAIN_SAVE_REPLIES"
 LOCAL_CHAT = re.compile(r"local-[a-f0-9]{64}")
 SUBMIT_ID = re.compile(r"[a-f0-9]{32}")
 
@@ -60,6 +63,7 @@ class BrainMemory(MemoryProvider):
         self.turn = ContextVar("brain_hermes_turn", default=None)
         self.last_turn_number = 0
         self.env = {}
+        self.save_replies = False
 
     def binding_path(self):
         legacy = self.directory / "brain-binding.json"
@@ -75,6 +79,7 @@ class BrainMemory(MemoryProvider):
         self.turn.set(None)
         self.last_turn_number = 0
         self.env = {}
+        self.save_replies = False
         home = context.get("hermes_home")
         owner = host_owner_subject()
         chat = context.get("chat_id")
@@ -88,6 +93,7 @@ class BrainMemory(MemoryProvider):
             return
         # Resolve credentials in the owning Hermes profile once. Its worker never inherits another profile's env.
         self.env = {k: value for k in CONFIG if (value := get_secret(k))}
+        self.save_replies = get_secret(SAVE_REPLIES) == "1"
         self.session = session_id
         self.owner = owner
         self.route = route
@@ -168,8 +174,21 @@ class BrainMemory(MemoryProvider):
             settings.save(user_content.replace(settings.key, "[redacted:brain_api_key]"), event_id=event, at=at)
         except client.SaveUnknown:
             LOG.warning("Brain save outcome unknown; no automatic resend (event %s, at %s)", event, at)
+            return
         except client.BrainError as error:
             LOG.warning("Brain save unavailable (HTTP %s)", error.status)
+            return
+        if not self.save_replies or not isinstance(assistant_content, str) or not assistant_content.strip():
+            return
+        # The reply follows its saved prompt once, under the same turn's claim; it is never resent either.
+        reply_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            settings.save(assistant_content.replace(settings.key, "[redacted:brain_api_key]"), "assistant",
+                          event_id=event, at=reply_at)
+        except client.SaveUnknown:
+            LOG.warning("Brain reply save outcome unknown; no automatic resend (event %s, at %s)", event, reply_at)
+        except client.BrainError as error:
+            LOG.warning("Brain reply save unavailable (HTTP %s)", error.status)
 
     def _settings(self, *, timeout):
         # Read the binding again so a revoked, removed or replaced local connection takes effect on the next turn.

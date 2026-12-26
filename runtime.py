@@ -17,6 +17,8 @@ import os
 
 import re
 
+import socket
+
 import stat
 
 from typing import Optional
@@ -61,7 +63,23 @@ SECRETS = (
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", re.A), "{mark}"),
     ("bearer_token", re.compile(r"\b(bearer\s+)(?=[A-Za-z0-9._~+/=-]*[0-9])[A-Za-z0-9._~+/=-]{20,}", re.A | re.I), r"\1{mark}"),
     ("basic_auth", re.compile(r"\b(basic\s+)(?=[A-Za-z0-9+/]*[0-9+/])[A-Za-z0-9+/]{12,}={0,2}", re.A | re.I), r"\1{mark}"),
+    ("sendgrid_key", re.compile(r"\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])", re.A), "{mark}"),
+    ("twilio_api_key", re.compile(r"\bSK[0-9a-fA-F]{32}\b", re.A), "{mark}"),
+    ("google_refresh_token", re.compile(r"\b1//0[A-Za-z0-9_-]{30,}", re.A), "{mark}"),
+    ("google_client_secret", re.compile(r"\bGOCSPX-[A-Za-z0-9_-]{28}(?![A-Za-z0-9_-])", re.A), "{mark}"),
+    ("pypi_token", re.compile(r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}", re.A), "{mark}"),
+    ("shopify_token", re.compile(r"\bshp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}\b", re.A), "{mark}"),
+    ("digitalocean_token", re.compile(r"\bdo[por]_v1_[a-f0-9]{64}\b", re.A), "{mark}"),
+    ("telegram_bot_token", re.compile(r"\b[0-9]{8,10}:AA[A-Za-z0-9_-]{33}(?![A-Za-z0-9_-])", re.A), "{mark}"),
+    ("ai_provider_key", re.compile(r"\b(?:gsk_[A-Za-z0-9]{48,}|xai-[A-Za-z0-9]{60,}|r8_[A-Za-z0-9]{37}|pplx-[A-Za-z0-9]{40,})"
+                                   r"(?![A-Za-z0-9])", re.A), "{mark}"),
+    ("azure_key", re.compile(r"((?:\b(?:AccountKey|SharedAccessKey)=|\b[Oo]cp-[Aa]pim-[Ss]ubscription-[Kk]ey[ \t]*[:=][ \t]*"
+                             r"[\"']?))[A-Za-z0-9%+/=]{20,}", re.A), r"\1{mark}"),
 )
+
+ONE_PASS = {
+    "jwt": re.compile(r"\beyJ[A-Za-z0-9_-]{8,}(\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})?", re.A),
+}
 
 class BrainError(Exception):
     """A user-facing message that contains no credentials or response bodies."""
@@ -79,11 +97,14 @@ def redact(text):
     counts = {}
     for kind, pattern, template in SECRETS:
         mark = "[redacted:" + kind + "]"
+        one_pass = ONE_PASS.get(kind)
 
-        def replace(match, kind=kind, template=template, mark=mark):
+        def replace(match, kind=kind, template=template, mark=mark, one_pass=one_pass):
+            if one_pass and match[1] is None:
+                return match[0]
             counts[kind] = counts.get(kind, 0) + 1
             return match.expand(template.replace("{mark}", mark))
-        text = pattern.sub(replace, text)
+        text = (one_pass or pattern).sub(replace, text)
     return text, counts
 
 def split_text(text, limit=MAX_EVENT_BYTES):
@@ -152,6 +173,85 @@ def origin(base):
         raise BrainError("Use an HTTPS API origin in BRAIN_API_BASE_URL (HTTP is allowed on loopback).") from None
     return url.scheme, host, port
 
+_NEXT_STEP = {
+    code: " " + step
+    for step, codes in (
+        ("The key's lease has ended. Its owner must record a term.", "application_producer_lease_unavailable"),
+        ("Check BRAIN_API_KEY and BRAIN_API_BASE_URL.", "invalid_api_key"),
+        ("Contact Brain for a replacement key.", "key_revoked"),
+        ("Check the key's scope, Brain ID and connection before trying again.",
+         "missing_scope brain_binding_mismatch application_producer_not_authorized application_producer_grant_changed "
+         "application_source_authority_unavailable application_source_contract_unavailable "
+         "application_producer_installation_unavailable"),
+        ("Request a higher storage limit before saving more.", "application_cap_reached"),
+        ("Confirm customer consent before compiling again.", "chat_memory_provider_consent_required"),
+        ("Remove sensitive content before delivery.", "chat_memory_redaction_required"),
+        ("Check the request fields against the API contract.",
+         "invalid_request_body application_message_cohort_invalid unknown_query_parameter duplicate_query_parameter"),
+        ("Send one Content-Type header set to application/json.", "ambiguous_content_type unsupported_media_type"),
+        ("Supply exactly one Idempotency-Key.", "application_idempotency_key_required ambiguous_idempotency_key"),
+        ("Reuse the original input with this key or choose a new key for different input.",
+         "application_idempotency_conflict"),
+        ("Shorten the request or split the batch.", "request_body_too_large"),
+        ("Resend the identical request with the same key.", "request_body_timeout"),
+        ("Wait for the rate limit to reset. Keep the original key for writes.", "too_many_requests"),
+        ("Read the current evidence again before continuing.",
+         "brain_not_found application_receipt_not_found application_version_not_current "
+         "application_user_md_version_outside_scope chat_memory_changed"),
+        ("Read the evidence again and use its new digest.",
+         "application_pickup_evidence_changed application_raw_handoff_evidence_changed "
+         "application_memory_evidence_changed application_memory_selection_conflict"),
+        ("Check quotes, spans and scope against the original messages.",
+         "application_fact_quote_mismatch application_memory_quote_mismatch application_property_invalid_span "
+         "application_pickup_claim_quote_mismatch application_pickup_claim_scope_mismatch "
+         "application_raw_handoff_claim_scope_mismatch application_raw_handoff_quote_mismatch"),
+        ("Correct duplicate or incomplete fields before submitting again.",
+         "application_memory_incomplete_classification application_memory_incomplete_paragraph "
+         "application_raw_handoff_duplicate_field chat_memory_duplicate_message_id"),
+        ("Read the current state before deciding on a new write or selection.",
+         "brain_exists application_revision_conflict application_record_withdrawn application_thread_changed "
+         "application_context_preparation_invalid application_fact_index_conflict application_message_case_conflict "
+         "application_property_revision_conflict application_property_source_order_conflict "
+         "application_state_clock_conflict application_state_record_conflict application_tool_author_conflict "
+         "application_tool_clock_conflict application_tool_outcome_record_conflict application_tool_run_conflict "
+         "chat_memory_message_conflict"),
+        ("Check the configured time zone and its policy.", "time_zone_invalid time_zone_policy_conflict"),
+        ("Check the ontology pack format.", "chat_memory_ontology_invalid"),
+        ("Wait for the model to become available.", "chat_memory_model_unavailable"),
+        ("Wait for service recovery. Verify any pending write before retrying.",
+         "internal_error application_database_deadline_exceeded database_deadline_exceeded "
+         "database_pool_capacity_exhausted request_body_capacity_exhausted request_body_replay_unavailable "
+         "request_body_unavailable application_handoff_extraction_unavailable"),
+        ("Stop and contact the Brain operator before continuing.",
+         "application_custody_inactive application_persistent_store_required application_producer_registry_unavailable "
+         "authorization_unavailable key_registry_unreadable store_unbound application_erase_ownership_unresolved "
+         "application_erasure_fenced application_pickup_case_integrity_invalid application_receipt_integrity_invalid "
+         "application_version_integrity_invalid"),
+    )
+    for code in codes.split()
+}
+
+def _refusal(status, raw, key):
+    """Only bounded identifiers may cross into terminal or MCP output."""
+    try:
+        body = json.loads(raw[:65536].decode("utf-8"))
+    except (ValueError, RecursionError):
+        body = None
+
+    def identifier(name):
+        value = body.get(name) if isinstance(body, dict) else None
+        if isinstance(value, str) and REFERENCE.fullmatch(value) and not (key and key in value) and not redact(value)[1]:
+            return value
+        return None
+
+    code = identifier("code")
+    label = f"HTTP {status}" + (f" {code}" if code else "")
+    for name in ("type", "request_id"):
+        value = identifier(name)
+        if value:
+            label += f" {name}={value}"
+    return label, code
+
 @dataclass(frozen=True, repr=False)
 class Settings:
     scheme: str
@@ -170,7 +270,7 @@ class Settings:
         missing = [name for name in cls.NAMES if not env.get(name)]
         if missing:
             raise BrainError("Set " + ", ".join(missing) + " in the local process environment. "
-                             f"{INSTALL_URL} shows how; access is by request at https://brain.new/?for=api.")
+                             f"{INSTALL_URL} shows how; get a key at https://api.brain.new/developers/.")
         base, key, person, project = (env[name] for name in cls.NAMES)
         if not re.fullmatch(r"[!-~]+", key):
             raise BrainError("BRAIN_API_KEY must contain only visible ASCII characters.")
@@ -192,8 +292,13 @@ class Settings:
         try:
             client.request("POST" if payload is not None else "GET", path, body=payload, headers=headers)
             response = client.getresponse()
-            if response.status != 200:
-                raise BrainError(f"Brain returned HTTP {response.status}.", response.status)
+            if not 200 <= response.status < 300:
+                try:
+                    raw = response.read(65537)
+                except (OSError, http.client.HTTPException):
+                    raw = b""
+                label, code = _refusal(response.status, raw, self.key)
+                raise BrainError(f"Brain returned {label}." + _NEXT_STEP.get(code, ""), response.status, code)
             limit = 1_048_576 if data is None else 65_536
             raw = response.read(limit + 1)
             if len(raw) > limit:
@@ -204,6 +309,8 @@ class Settings:
             return result
         except (UnicodeError, ValueError, RecursionError):
             raise BrainError("Brain returned invalid JSON.") from None
+        except (socket.timeout, TimeoutError):
+            raise BrainError("The Brain API request timed out.") from None
         except (OSError, http.client.HTTPException):
             raise BrainError("Could not reach the configured Brain API. Check its address and TLS settings.") from None
         finally:
@@ -250,8 +357,8 @@ class Settings:
             result = self.request("/v1/save", {"person": self.person, "project": self.project, "events": events})
         except BrainError as error:
             if error.status in REFUSED:
-                raise BrainError(f"Brain refused the save with HTTP {error.status}. Nothing was saved.", error.status) from None
-            raise SaveUnknown(unknown, error.status) from None
+                raise BrainError(f"{error} Save refused. Nothing was saved.", error.status, error.code) from None
+            raise SaveUnknown(f"{error} {unknown}", error.status, error.code) from None
         try:
             saved = result["saved"]
             if set(result) != {"saved"} or not isinstance(saved, list) or len(saved) != len(events):
