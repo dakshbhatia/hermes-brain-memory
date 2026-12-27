@@ -25,19 +25,19 @@ reads and saves. The SDK usage switch does not disconnect a workspace.
 
 ## Install
 
-Use the stock Hermes plugin manager. Use a personal profile with in-process plugins and the Hermes web dashboard on macOS or Linux. The command pins the [v0.3.6 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.6) by commit.
+Use the stock Hermes plugin manager. Use a personal profile with in-process plugins and the Hermes web dashboard on macOS or Linux. The command pins the [v0.3.7 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.7) by commit.
 
 ```sh
-hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref eaa8ff0968954a6dab1a0aede63f91871406f5b9 --enable
+hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref 060de3c249431a363d7fa3440bf479b8b4573b6c --enable
 ```
 
 To update, add `--force` after `--enable`. Then run `hermes gateway stop` and open Hermes again. Closing the window alone leaves the old plugin running.
 
-For a named profile, pass `--profile NAME` before `plugins` and use the same profile for the dashboard and chat. Hermes treats this repository as a custom Git source. The v0.3.6 GitHub release includes a portable Git bundle of the same plugin commit, plus its SHA-256.
+For a named profile, pass `--profile NAME` before `plugins` and use the same profile for the dashboard and chat. Hermes treats this repository as a custom Git source. The v0.3.7 GitHub release includes a portable Git bundle of the same plugin commit, plus its SHA-256.
 
 ## Hermes Marketplace status
 
-Version 0.3.6 is available as a custom Git installation. It stores its scoped approval material in the personal Hermes profile. The [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) requires a Hermes-owned credential route for a listed plugin. Our [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222) tracks the supported profile-scoped credential flow needed for catalog admission.
+Version 0.3.7 is available as a custom Git installation. It stores its scoped approval material in the personal Hermes profile. The [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) requires a Hermes-owned credential route for a listed plugin. Our [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222) tracks the supported profile-scoped credential flow needed for catalog admission.
 
 ## Connect a workspace
 
@@ -48,9 +48,15 @@ Version 0.3.6 is available as a custom Git installation. It stores its scoped ap
 
 If the profile already uses another external memory provider, decide whether to switch it off in Hermes before connecting Brain.
 
+## What happens after an undo?
+
+After an undo, Brain can remove the restored attachment lines when the picture or recording and the caption match the last saved turn. If you edit the caption or change a path, check the whole message before sending it again. Remove any file paths, notes or recalled passages you do not want sent to the workspace.
+
+Undoing a message in Hermes leaves the original in Brain. To erase it, ask the workspace operator to use its event ID with `/v1/forget` and `mode=erase`.
+
 ## Which messages can be missed?
 
-Pressing Enter to correct an answer in progress can leave out both the correction and the message before it. Messages with pictures are also left out. Brain filters out automatic reminders from Hermes. If you start a message with the same words as a reminder, Brain can skip it too.
+A hard interruption can leave a message unsaved. Brain filters out automatic reminders from Hermes. If you start a message with the same words as a reminder, Brain can skip it too.
 
 ## Network access and stored data
 
