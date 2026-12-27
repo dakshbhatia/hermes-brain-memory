@@ -238,6 +238,10 @@ EARLIER_PROVIDERS = {
               "brain.py": "82c03679f864cca014b96c9e0f5004b765da5d7ef874661fd0e3885bbaa1ca78",
               "brain-native-provider": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
               "plugin.yaml": "044e7602b2b8100aaae2b9fb7da3d669f195fbe193dd9bf854d2db3487c5198f"},
+    "0.3.5": {"__init__.py": "52ed2597ee4f017f75cc22edb449c4cb6ce50d6cabea3fc38175001640ae5c6b",
+              "brain.py": "6fd4af0629a9788c51c2f16eb5fc670f537582dcb001784b697aa5f5bec204ea",
+              "brain-native-provider": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+              "plugin.yaml": "b10494c5f57ad04530a6bb81e95a23728fdd35aaf96e1aa99dc1f739f0459e32"},
 }
 BYTECODE = re.compile(r"(__init__|brain)\.[A-Za-z0-9_.-]+\.pyc")
 
@@ -265,7 +269,7 @@ def publish_provider(root):
     directory = root.parent / "plugins/brain"
     files = {"__init__.py": (PLUGIN / "provider/__init__.py").read_bytes(),
              "brain.py": (PLUGIN / "runtime.py").read_bytes(), "brain-native-provider": b"1\n",
-             "plugin.yaml": b"name: brain\nversion: 0.3.5\nkind: backend\n"}
+             "plugin.yaml": b"name: brain\nversion: 0.3.6\nkind: backend\n"}
     if directory.exists() or directory.is_symlink():
         if not (directory.is_symlink() or not directory.is_dir()
                 or any((directory / k).is_symlink() or not (directory / k).is_file()

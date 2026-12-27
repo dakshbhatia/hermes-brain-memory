@@ -44,6 +44,17 @@ INSTALL_URL = "https://brain.new/install.md"
 SECRETS = (
     ("private_key", re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----.*?"
                                r"(?:-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----|\Z)", re.S | re.A), "{mark}"),
+    # Behind "Bearer" a whole Brain key keeps the name that older releases saved it under. Then come Brain's own keys,
+    # before stripe_key, which takes a long project name and leaves the secret.
+    ("bearer_token", re.compile(r"\b(bearer\s+)(?=[a-z0-9._~+/=-]*[0-9])(?:[a-z0-9._~+/=-]*[._~+/=-])?"
+                                r"sk_(?:live|test)_(?![a-z0-9]{16})[a-z0-9][a-z0-9_-]{0,62}_[a-z0-9]{32}"
+                                r"[a-z0-9._~+/=-]*", re.A | re.I), r"\1{mark}"),
+    ("brain_api_key", re.compile(r"(?<![A-Za-z0-9])(?:sk_(?:live|test)_(?:\r?\n[ \t]*)?[a-z0-9]"
+                                 r"(?:(?:\r?\n[ \t]*)?[a-z0-9_-]){0,62}|\[redacted:stripe_key\][a-z0-9_-]{0,47})"
+                                 r"(?:\r?\n[ \t]*)?_(?:\r?\n[ \t]*)?"
+                                 r"(?:[A-Za-z0-9]{32}|(?:[A-Za-z0-9](?:\r?\n[ \t]*)?){31}[A-Za-z0-9](?![A-Za-z0-9]))", re.A), "{mark}"),
+    ("brain_agent_key", re.compile(r"(?<![A-Za-z0-9_-])ba_(?:\r?\n[ \t]*)?(?:[A-Za-z0-9_-](?:\r?\n[ \t]*)?){42}"
+                                   r"[A-Za-z0-9_-](?![A-Za-z0-9_-])", re.A), "{mark}"),
     ("brain_agent_key", re.compile(r"(?<![A-Za-z0-9_-])ba_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])", re.A), "{mark}"),
     ("url_password", re.compile(r"\b([a-z][a-z0-9+.-]{1,20}://[^\s:/@]+:)[^\s@/]{3,}(@)", re.A | re.I), r"\1{mark}\2"),
     ("anthropic_key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}", re.A), "{mark}"),
@@ -75,11 +86,59 @@ SECRETS = (
                                    r"(?![A-Za-z0-9])", re.A), "{mark}"),
     ("azure_key", re.compile(r"((?:\b(?:AccountKey|SharedAccessKey)=|\b[Oo]cp-[Aa]pim-[Ss]ubscription-[Kk]ey[ \t]*[:=][ \t]*"
                              r"[\"']?))[A-Za-z0-9%+/=]{20,}", re.A), r"\1{mark}"),
+    # Google's redactor starts at 20. Require 40 and skip method calls to avoid matching code.
+    # https://github.com/google-gemini/gemini-skills/blob/main/skills/gemini-omni-flash-api/scripts/upload_file.py#L52-L53
+    ("gemini_key", re.compile(r"\bAQ\.[A-Za-z0-9_-]{40,}(?![A-Za-z0-9_(-])", re.A), "{mark}"),
+    # https://docs.slack.dev/authentication/tokens/#app-level-tokens
+    # https://github.com/gitleaks/gitleaks/blob/master/cmd/generate/config/rules/slack.go#L86
+    ("slack_app_token", re.compile(r"\b(?:xoxe\.)?xapp-[0-9]-[A-Za-z0-9]+-[0-9]+-[A-Za-z0-9]{16,}", re.A), "{mark}"),
+    # From here on, a quote may stand behind backslashes: a tool result is JSON, and so is what the tool printed.
+    # https://docs.aws.amazon.com/cli/latest/reference/sts/assume-role.html#output
+    # https://aws.amazon.com/blogs/security/a-safer-way-to-distribute-aws-credentials-to-ec2/
+    ("aws_cli_secret", re.compile(r"(\b(?:SecretAccessKey|aws_secret_access_key)(?:\\*[\"'])?\s*[:=]\s*(?:\\*[\"'])?)"
+                                  r"[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=_-])", re.A | re.I), r"\1{mark}"),
+    # STS sets no fixed maximum. Require a long value after a CLI field or setting.
+    # https://docs.aws.amazon.com/cli/latest/reference/sts/assume-role.html#output
+    # https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html
+    ("aws_session_token", re.compile(r"(\b(?:(?:SessionToken|aws_session_token)(?:\\*[\"'])?\s*[:=]\s*|"
+                                     r"aws configure set aws_session_token[ \t]+)(?:\\*[\"'])?)"
+                                     r"[A-Za-z0-9/+]{40,}={0,2}(?![A-Za-z0-9/+=_-])", re.A | re.I), r"\1{mark}"),
+    # https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/chat
+    # https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/chatgpt
+    # https://learn.microsoft.com/en-us/purview/sit-defn-azure-cognitive-service-key
+    # https://github.com/microsoft/security-utilities/blob/main/GeneratedRegexPatterns/HighConfidenceSecurityModels.json#L389-L405
+    ("azure_openai_key", re.compile(r"((?<![a-z0-9_-])(?:api-key|AZURE_OPENAI_API_KEY)(?:\\*[\"'])?[ \t]*[:=][ \t]*"
+                                    r"(?:\\*[\"'])?)"
+                                    r"(?:[a-f0-9]{32}|[a-z0-9]{84}(?:[a-z0-9]{2}==)?)(?![a-z0-9/+=_-])", re.A | re.I), r"\1{mark}"),
+    # https://www.twilio.com/docs/usage/requests-to-twilio
+    # https://github.com/twilio/twilio-cli/blob/main/src/commands/profiles/create.js#L100-L111
+    ("twilio_auth_token", re.compile(r"(\btwilio[ _-]?auth[ _-]?token(?:\\*[\"'])?[ \t]*[:=][ \t]*(?:\\*[\"'])?)"
+                                     r"[a-z0-9]{32}(?![a-z0-9_-])", re.A | re.I), r"\1{mark}"),
+    # Keep short replacements within the original byte budget, including a one-byte password.
+    # https://redis.io/docs/latest/develop/tools/cli/ and https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1
+    ("url_password_only", re.compile(r"(\b[a-z][a-z0-9+.-]{0,20}://:)(?!(?:\*|\$[a-z_][a-z0-9_]*|%s)@)"
+                                     r"[a-z0-9._~!$&'()*+,;=:%-]+(?=@[a-z0-9._~%\[-])", re.A | re.I), r"\1*"),
+    # https://www.rfc-editor.org/rfc/rfc7617#section-2 and https://www.rfc-editor.org/rfc/rfc4648#section-4
+    # A Basic value encodes user:password. Test for ':' in any of the three byte positions of a Base64
+    # quartet, so e.g. "Basic Auth" stays prose. Only the header name and scheme ignore case.
+    ("basic_header", re.compile(r"((?i:\bAuthorization(?:\\*[\"'])?[ \t]*:[ \t]*(?:\\*[\"'])?Basic[ \t]+))"
+                                r"(?=(?:[A-Za-z0-9+/]{4})*(?:O[g-v]|[A-Za-z0-9+/][DTjz][o-r]|"
+                                r"[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]6))"
+                                r"(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)"
+                                r"(?![A-Za-z0-9+/=_-])", re.A), r"\1***"),
+    # https://www.rfc-editor.org/rfc/rfc6750#section-2.1
+    # Require the header and a token-like value. Leave short words and placeholders like YOUR_API_KEY alone.
+    ("bearer_header", re.compile(r"(\bAuthorization(?:\\*[\"'])?[ \t]*:[ \t]*(?:\\*[\"'])?Bearer[ \t]+)"
+                                 r"(?=[a-z0-9._~+/-]*[0-9+~=/]|[a-z]{20})[a-z0-9._~+/-]{2,}[a-z0-9_~+/-]=*", re.A | re.I), r"\1***"),
 )
 
 ONE_PASS = {
     "jwt": re.compile(r"\beyJ[A-Za-z0-9_-]{8,}(\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})?", re.A),
 }
+
+ESCAPED_BREAK = re.compile(r"(?<=\\)[nrt](?=[A-Za-z0-9])(?!pm_|8_|k_(?:live|test)_|wilio|[A-Za-z]://)")
+
+STAND_IN = re.compile(r"[\x0e\x12\x14]")
 
 class BrainError(Exception):
     """A user-facing message that contains no credentials or response bodies."""
@@ -93,8 +152,11 @@ class SaveUnknown(BrainError):
     """The save may or may not have committed. Reconcile with the same text and at."""
 
 def redact(text):
-    """Replace recognized credentials with [redacted:<kind>]; return the text and counts by kind."""
+    """Mask credentials and return counts by kind. Short values can use stars to avoid growing the message."""
     counts = {}
+    escaped = ESCAPED_BREAK.search(text) and not STAND_IN.search(text)
+    if escaped:
+        text = ESCAPED_BREAK.sub(lambda letter: chr(ord(letter[0]) - 96), text)
     for kind, pattern, template in SECRETS:
         mark = "[redacted:" + kind + "]"
         one_pass = ONE_PASS.get(kind)
@@ -105,7 +167,7 @@ def redact(text):
             counts[kind] = counts.get(kind, 0) + 1
             return match.expand(template.replace("{mark}", mark))
         text = (one_pass or pattern).sub(replace, text)
-    return text, counts
+    return STAND_IN.sub(lambda mark: chr(ord(mark[0]) + 96), text) if escaped else text, counts
 
 def split_text(text, limit=MAX_EVENT_BYTES):
     """Split into parts of at most limit UTF-8 bytes whose concatenation is text.
