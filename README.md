@@ -2,8 +2,6 @@
 
 Brain is memory for AI agents and apps: every line it recalls opens the exact words it came from.
 
-No invitation? Run `hermes plugins install brain-local-memory --enable` for memory on this device.
-
 Use this plugin when a workspace operator has invited your personal Hermes profile.
 After you approve, Brain saves eligible prompts in the workspace and supplies cited
 passages to your model in later CLI chats. For memory on this device without an
@@ -27,17 +25,19 @@ reads and saves. The SDK usage switch does not disconnect a workspace.
 
 ## Install
 
-Use the stock Hermes plugin manager. Use a personal profile with in-process plugins and the Hermes web dashboard on macOS or Linux. The command pins the [v0.3.5 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.5) by commit.
+Use the stock Hermes plugin manager. Use a personal profile with in-process plugins and the Hermes web dashboard on macOS or Linux. The command pins the [v0.3.6 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.6) by commit.
 
 ```sh
-hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref fc75af0b2e9b28514d0c4adde1eb070ead4ee9a5 --enable
+hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref eaa8ff0968954a6dab1a0aede63f91871406f5b9 --enable
 ```
 
-For a named profile, pass `--profile NAME` before `plugins` and use the same profile for the dashboard and chat. Hermes treats this repository as a custom Git source. The v0.3.5 GitHub release includes a portable Git bundle of the same plugin commit, plus its SHA-256.
+To update, add `--force` after `--enable`. Then run `hermes gateway stop` and open Hermes again. Closing the window alone leaves the old plugin running.
+
+For a named profile, pass `--profile NAME` before `plugins` and use the same profile for the dashboard and chat. Hermes treats this repository as a custom Git source. The v0.3.6 GitHub release includes a portable Git bundle of the same plugin commit, plus its SHA-256.
 
 ## Hermes Marketplace status
 
-Version 0.3.5 is available as a custom Git installation. It stores its scoped approval material in the personal Hermes profile. The [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) requires a Hermes-owned credential route for a listed plugin. Our [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222) tracks the supported profile-scoped credential flow needed for catalog admission.
+Version 0.3.6 is available as a custom Git installation. It stores its scoped approval material in the personal Hermes profile. The [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) requires a Hermes-owned credential route for a listed plugin. Our [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222) tracks the supported profile-scoped credential flow needed for catalog admission.
 
 ## Connect a workspace
 
@@ -47,6 +47,10 @@ Version 0.3.5 is available as a custom Git installation. It stores its scoped ap
 4. After the issuer confirms the connection, start a new foreground `hermes --cli chat` in this profile. Save a preference in one chat, then ask about it in another. The answer depends on what the configured model does with the cited passages.
 
 If the profile already uses another external memory provider, decide whether to switch it off in Hermes before connecting Brain.
+
+## Which messages can be missed?
+
+Pressing Enter to correct an answer in progress can leave out both the correction and the message before it. Messages with pictures are also left out. Brain filters out automatic reminders from Hermes. If you start a message with the same words as a reminder, Brain can skip it too.
 
 ## Network access and stored data
 
