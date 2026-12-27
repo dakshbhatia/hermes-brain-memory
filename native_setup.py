@@ -216,7 +216,7 @@ def retire_staged(root, state):
 
 
 # The sha256 of every file each earlier release wrote to plugins/brain. The tests derive
-# these from the published bundles. Only a directory matching one of them is replaced.
+# these from the published bundles. Surviving files must all match one release.
 EARLIER_PROVIDERS = {
     "0.3.0": {"__init__.py": "89787dd38ade887c015cd47d34881706f98ce00e49b0b50d8d4f46c1a7687dd7",
               "brain.py": "78a24f0a0389a8fad829bf6fa0385875ad4498db3dc31253771bb5a157935b0f",
@@ -242,12 +242,16 @@ EARLIER_PROVIDERS = {
               "brain.py": "6fd4af0629a9788c51c2f16eb5fc670f537582dcb001784b697aa5f5bec204ea",
               "brain-native-provider": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
               "plugin.yaml": "b10494c5f57ad04530a6bb81e95a23728fdd35aaf96e1aa99dc1f739f0459e32"},
+    "0.3.6": {"__init__.py": "bcda1b5bd1d72a09b77623ed1b4e43292059cd032c9c8a2ce017755264c6c9a2",
+              "brain.py": "ceccbfb5ead19e592f7b0347b4b2ea5a48fb3bdc2c585056b9a10092dcdecbf6",
+              "brain-native-provider": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+              "plugin.yaml": "d71529aa1ccfaa3e74e1b4ba3c604b336097a5e785bf97d1273e072ed40fab35"},
 }
 BYTECODE = re.compile(r"(__init__|brain)\.[A-Za-z0-9_.-]+\.pyc")
 
 
-def earlier_provider(directory):
-    """True only for a directory holding exactly the files one earlier Brain release wrote."""
+def replaceable_provider(directory, files):
+    """Allow missing files, never edits, mixed releases or unrelated files."""
     if directory.is_symlink() or not directory.is_dir():
         return False
     found = {}
@@ -257,10 +261,11 @@ def earlier_provider(directory):
             if any(p.is_symlink() or not p.is_file() or not BYTECODE.fullmatch(p.name) for p in entry.iterdir()):
                 return False
             continue
-        if entry.is_symlink() or not entry.is_file():
+        if entry.name not in files or entry.is_symlink() or not entry.is_file():
             return False
         found[entry.name] = hashlib.sha256(entry.read_bytes()).hexdigest()
-    return found in EARLIER_PROVIDERS.values()
+    current = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
+    return any(found.items() <= release.items() for release in (current, *EARLIER_PROVIDERS.values()))
 
 
 def publish_provider(root):
@@ -269,14 +274,14 @@ def publish_provider(root):
     directory = root.parent / "plugins/brain"
     files = {"__init__.py": (PLUGIN / "provider/__init__.py").read_bytes(),
              "brain.py": (PLUGIN / "runtime.py").read_bytes(), "brain-native-provider": b"1\n",
-             "plugin.yaml": b"name: brain\nversion: 0.3.6\nkind: backend\n"}
+             "plugin.yaml": b"name: brain\nversion: 0.3.7\nkind: backend\n"}
     if directory.exists() or directory.is_symlink():
         if not (directory.is_symlink() or not directory.is_dir()
                 or any((directory / k).is_symlink() or not (directory / k).is_file()
                        or (directory / k).read_bytes() != v for k, v in files.items())):
             return
         # Never overwrite a provider Brain did not write, or one someone edited.
-        if not earlier_provider(directory):
+        if not replaceable_provider(directory, files):
             raise ValueError("This Hermes profile has a different Brain provider.")
     with tempfile.TemporaryDirectory(dir=directory.parent) as stage:
         payload = Path(stage) / "provider"
@@ -286,11 +291,11 @@ def publish_provider(root):
         if not directory.exists() and not directory.is_symlink():
             payload.rename(directory)
             return
-        # Move the earlier release aside, check it again, then put the new one in its place.
+        # Recheck the previous files after the move, before replacing them.
         previous = Path(stage) / "previous"
         directory.rename(previous)
         try:
-            if not earlier_provider(previous):
+            if not replaceable_provider(previous, files):
                 raise ValueError("This Hermes profile has a different Brain provider.")
             payload.rename(directory)
         except BaseException:
@@ -299,16 +304,15 @@ def publish_provider(root):
 
 
 def refresh_provider(root):
-    """Give a connected profile this release's provider when an earlier Brain release wrote its files.
+    """Restore a missing or incomplete provider and upgrade earlier releases.
 
     The binding, credential, selected provider and consent stay exactly as they were.
     Anything else in plugins/brain is left alone, and a failure keeps the earlier provider.
     """
-    if earlier_provider(root.parent / "plugins/brain"):
-        try:
-            publish_provider(root)
-        except (OSError, ValueError):
-            pass
+    try:
+        publish_provider(root)
+    except (OSError, ValueError):
+        pass
 
 
 def provider_available(root):
