@@ -1,11 +1,16 @@
-# Hosted memory for Hermes Agent
+# Brain gives Hermes Agent hosted memory across chats
 
-Brain gives Hermes Agent memory across CLI chats. Once you approve, Brain saves
-your prompts in your workspace. In a new chat, your model can quote the message
-where you named a project or made a decision.
+> Deliver the walnut desk to Harbour Lane. Ring twice.
+>
+> Mill Road instead.
 
-You need a workspace invitation for this plugin. To keep memory on your own
-device, use [local memory for Hermes](https://github.com/dakshbhatia/hermes-brain-local-memory).
+The driver needs two words from each message. **Mill Road. Ring twice.**
+
+Ask Hermes about the desk in a new terminal chat. Brain finds matching messages
+in your workspace so Hermes can quote them with citations.
+
+You need a workspace invitation. For memory on your own device, use
+[local memory for Hermes](https://github.com/dakshbhatia/hermes-brain-local-memory).
 
 ## Install
 
@@ -34,20 +39,25 @@ whether to turn it off in Hermes before connecting Brain.
    invitation for this installation, person and project.
 2. Choose **Add Brain** in the dashboard. If the operator sent you a private link,
    open it in the browser holding your invitation.
-3. Check the workspace, person and project before you approve. Your prompts will go
-   to that workspace. Saving Hermes’s final replies is off by default. It requires
-   `BRAIN_SAVE_REPLIES=1` in your profile.
+3. Check the workspace, person and project before you approve.
+
+With your approval, Brain saves your prompts in that workspace and can send
+matching quotes to your Hermes model.
 
 ## Try it in two chats
 
-Once the issuer confirms the connection, start `hermes --cli chat` in the
-foreground. Tell Hermes “Our paper kite is named Thistle Lantern.”
+Once the issuer confirms the connection, start `hermes --cli chat` in the foreground.
+Send the two messages above one at a time. Wait for each reply.
 
-Start a new chat in the same profile. Ask “What did we name our paper kite?
-Quote the saved message and cite it.”
+Start a new chat in the same profile and ask Hermes to cite the messages it uses.
 
-Check the citation against your first message. Brain supplies relevant quotes.
-Your model decides how to use them.
+> Where should the walnut desk go instead? What should the driver do at the door?
+
+“Walnut desk” helps Brain find the order. “Instead” helps it find the change.
+If you get just the first quote, ask “What did I say instead?”
+
+Your model decides how to use the quotes. Check the address against the second
+message and the instruction to ring twice against the first.
 
 ## Control what gets saved
 
@@ -58,6 +68,8 @@ The SDK usage switch leaves the workspace connected.
   group chats, bot messages, slash commands, delegated runs and unattended jobs.
   A hard interruption can leave a message unsaved. Brain filters automatic reminders
   from Hermes and can skip a message that starts with the same words.
+- **Replies.** Saving Hermes’s final replies is off by default. To include them,
+  set `BRAIN_SAVE_REPLIES=1` in your profile.
 - **Attachments.** Brain saves the words you type with a picture or file. For `@file:`,
   it gets the name you typed and skips the file contents.
 - **Undo.** Brain can remove restored attachment lines when the picture or recording
