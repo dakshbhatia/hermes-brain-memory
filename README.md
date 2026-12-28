@@ -1,69 +1,120 @@
-# Brain Memory for Hermes Agent · Hosted workspaces
+# Hosted memory for Hermes Agent
 
-Brain is memory for AI agents and apps: every line it recalls opens the exact words it came from.
+Brain gives Hermes Agent memory across CLI chats. Once you approve, Brain saves
+your prompts in your workspace. In a new chat, your model can quote the message
+where you named a project or made a decision.
 
-Use this plugin when a workspace operator has invited your personal Hermes profile.
-After you approve, Brain saves eligible prompts in the workspace and supplies cited
-passages to your model in later CLI chats. For memory on this device without an
-invitation, use [Brain Local Memory for Hermes](https://github.com/dakshbhatia/hermes-brain-local-memory).
-
-**Adding memory to an app?** Install `brain-new` from PyPI or npm in the app.
-Python imports `brain`. The PyPI package named `brain` is unrelated.
-Follow the [app guide](https://brain.new/docs/agent.md) to save a message,
-restart, open the citation and check that another user sees nothing.
-Leave the developer’s personal profile unchanged.
-
-**Check it after setup.** Tell Hermes “Our paper kite is named Thistle Lantern.”
-Start a new chat in the same profile and ask “What did we name our paper kite?
-Quote the saved message and cite it.” Compare the cited text to your first message.
-The model decides how to use the passages it receives.
-
-**Data controls.** Enabling the plugin starts an enrollment check. After approval,
-your prompts go to the workspace. Saving final replies is off by default and
-requires `BRAIN_SAVE_REPLIES=1`. Run `hermes memory off` to stop future automatic
-reads and saves. The SDK usage switch does not disconnect a workspace.
+You need a workspace invitation for this plugin. To keep memory on your own
+device, use [local memory for Hermes](https://github.com/dakshbhatia/hermes-brain-local-memory).
 
 ## Install
 
-Use the stock Hermes plugin manager. Use a personal profile with in-process plugins and the Hermes web dashboard on macOS or Linux. The command pins the [v0.3.7 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.7) by commit.
+Use a personal Hermes profile on macOS or Linux with in-process plugins and the
+Hermes web dashboard. This command uses the Hermes plugin manager and pins the
+[v0.3.7 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.7)
+by commit.
+
+Enabling the plugin starts a [network check](#network-access-and-stored-data)
+with the workspace issuer. The default is `https://brain.new`. If your workspace
+runs a private issuer, set `BRAIN_PAIRING_ISSUER` to its HTTPS origin before
+starting Hermes. Local development also supports HTTP on `127.0.0.1`.
 
 ```sh
 hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref 060de3c249431a363d7fa3440bf479b8b4573b6c --enable
 ```
 
-To update, add `--force` after `--enable`. Then run `hermes gateway stop` and open Hermes again. Closing the window alone leaves the old plugin running.
-
-For a named profile, pass `--profile NAME` before `plugins` and use the same profile for the dashboard and chat. Hermes treats this repository as a custom Git source. The v0.3.7 GitHub release includes a portable Git bundle of the same plugin commit, plus its SHA-256.
-
-## Hermes Marketplace status
-
-Version 0.3.7 is available as a custom Git installation. It stores its scoped approval material in the personal Hermes profile. The [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy) requires a Hermes-owned credential route for a listed plugin. Our [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222) tracks the supported profile-scoped credential flow needed for catalog admission.
+For a named profile, put `--profile NAME` before `plugins`. Use that profile for
+the dashboard and chat. If another external memory provider is active, decide
+whether to turn it off in Hermes before connecting Brain.
 
 ## Connect a workspace
 
-1. Hosted workspaces use `https://brain.new` by default. If your workspace runs a private issuer, set `BRAIN_PAIRING_ISSUER` to its HTTPS origin before starting Hermes. Local development also supports HTTP on `127.0.0.1`.
-2. Start or restart `hermes dashboard`. The plugin creates a public setup descriptor at `$HERMES_HOME/brain-memory/setup.json`. The operator uses it to issue an invitation bound to this installation, person and project. The operator can deliver that invitation to the profile or send its private link to the intended recipient.
-3. In the Hermes dashboard, choose **Add Brain** and approve the displayed workspace, person and project. If your operator sent a private link, open it in the browser holding your invitation.
-4. After the issuer confirms the connection, start a new foreground `hermes --cli chat` in this profile. Save a preference in one chat, then ask about it in another. The answer depends on what the configured model does with the cited passages.
+1. Start or restart `hermes dashboard`. Brain writes a public setup request to
+   `$HERMES_HOME/brain-memory/setup.json`. Your operator uses it to issue a private
+   invitation for this installation, person and project.
+2. Choose **Add Brain** in the dashboard. If the operator sent you a private link,
+   open it in the browser holding your invitation.
+3. Check the workspace, person and project before you approve. Your prompts will go
+   to that workspace. Saving Hermes’s final replies is off by default. It requires
+   `BRAIN_SAVE_REPLIES=1` in your profile.
 
-If the profile already uses another external memory provider, decide whether to switch it off in Hermes before connecting Brain.
+## Try it in two chats
 
-## What happens after an undo?
+Once the issuer confirms the connection, start `hermes --cli chat` in the
+foreground. Tell Hermes “Our paper kite is named Thistle Lantern.”
 
-After an undo, Brain can remove the restored attachment lines when the picture or recording and the caption match the last saved turn. If you edit the caption or change a path, check the whole message before sending it again. Remove any file paths, notes or recalled passages you do not want sent to the workspace.
+Start a new chat in the same profile. Ask “What did we name our paper kite?
+Quote the saved message and cite it.”
 
-Undoing a message in Hermes leaves the original in Brain. To erase it, ask the workspace operator to use its event ID with `/v1/forget` and `mode=erase`.
+Check the citation against your first message. Brain supplies relevant quotes.
+Your model decides how to use them.
 
-## Which messages can be missed?
+## Control what gets saved
 
-A hard interruption can leave a message unsaved. Brain filters out automatic reminders from Hermes. If you start a message with the same words as a reminder, Brain can skip it too.
+**Run `hermes memory off`** in this profile to stop future automatic reads and saves.
+The SDK usage switch leaves the workspace connected.
 
-## Network access and stored data
+- **Prompts.** Brain saves eligible messages you type in personal CLI chats. It skips
+  group chats, bot messages, slash commands, delegated runs and unattended jobs.
+  A hard interruption can leave a message unsaved. Brain filters automatic reminders
+  from Hermes and can skip a message that starts with the same words.
+- **Attachments.** Brain saves the words you type with a picture or file. For `@file:`,
+  it gets the name you typed and skips the file contents.
+- **Undo.** Brain can remove restored attachment lines when the picture or recording
+  and the caption match the last saved turn. If you edit the caption or change a path,
+  check the whole message before resending. Remove any file paths, notes or recalled
+  passages you don’t want sent to the workspace.
 
-Enabling the plugin starts an outbound enrollment check to the configured issuer. It sends the host type, request identifier and private verifier, and confirms readiness after approval. A temporary outage backs off polling. The public setup descriptor contains a challenge. The verifier, private invitation and resulting scoped API grant stay in owner-only files under `$HERMES_HOME/brain-memory/`. The authenticated dashboard launch action can retrieve the private invitation. After approval, the plugin installs its bundled provider under `$HERMES_HOME/plugins/brain/` and asks Hermes to select it for this profile.
-
-During eligible human turns in the local CLI, the provider queries the approved Brain API for up to 2,048 UTF-8 bytes of cited memory and includes those passages in the model context. It sends the user's message to Brain for retention after the turn. With reply capture enabled, it can also save the final reply after saving the prompt. It redacts recognized credential patterns before these requests. The saved message may contain other personal information. Data sources and model recipients depend on the approved workspace and the profile's chosen models. Group chats, bot messages, slash commands, delegated runs and unattended jobs do not qualify for automatic capture. A save with an uncertain network outcome is never automatically replayed.
+Undoing a message in Hermes leaves the original in Brain. To erase it, ask your
+workspace operator to use the event ID with `/v1/forget` and `mode=erase`.
 
 ## Disconnect
 
-Run `hermes memory off` in this profile to stop future automatic reads and saves. To disable the dashboard integration as well, run `hermes plugins disable brain-memory`. Ask the workspace operator to revoke the installation grant and handle any request to erase retained messages.
+After `hermes memory off`, run `hermes plugins disable brain-memory` to disable the
+dashboard integration too. Ask your operator to revoke the installation grant and
+handle requests to erase retained messages.
+
+## Network access and stored data
+
+**During setup**, the plugin sends the host type, request identifier and private
+verifier to the configured issuer. It confirms readiness after you approve and
+checks less often during an outage.
+
+The public setup request contains a challenge. Owner-only files under
+`$HERMES_HOME/brain-memory/` hold the verifier, private invitation and the API
+grant for this connection. The authenticated dashboard can retrieve the private
+invitation when you open it. After approval, the plugin installs its bundled
+provider under `$HERMES_HOME/plugins/brain/` and asks Hermes to select it for this profile.
+
+**During a chat**, the provider uses text from an eligible prompt to search the
+approved Brain API. It puts up to 2,048 UTF-8 bytes of cited text into the model’s
+context. After the turn, it sends your message to Brain for storage.
+If you enabled reply capture, the provider can save the final reply after saving
+your prompt. If the network leaves the outcome of a save unknown, Brain never
+retries it automatically.
+
+The provider redacts credential patterns it recognizes before those requests.
+Other personal information can remain in the message. The approved workspace and
+the models you select in your profile determine which sources and model providers
+are involved.
+
+## Update the plugin
+
+Add `--force` after `--enable` in the install command. Run `hermes gateway stop`,
+then reopen Hermes. Closing the window leaves the old plugin running.
+
+Hermes treats this repository as a custom Git source. The GitHub release also
+includes a portable Git bundle of the same commit and its SHA-256 checksum.
+
+## Hermes Marketplace status
+
+Version 0.3.7 stores the approval files in your personal Hermes profile. The
+[official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy)
+requires Hermes to manage credentials for listed plugins. The
+[upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222)
+tracks support for doing that per profile.
+
+**Building an app?** [Install `brain-new` in your app](https://brain.new/docs/agent.md)
+from PyPI or npm. In Python, import `brain`. The PyPI package named `brain` is unrelated.
+Check that a fresh process can open a citation and another user sees nothing.
+Leave the developer’s personal profile unchanged.
