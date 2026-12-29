@@ -1,4 +1,15 @@
-# Brain gives Hermes Agent hosted memory across chats
+# Hosted Brain memory for Hermes Agent
+
+Brain gives AI agents memory across chats.
+Watch a new chat find the right address and cite the message that changed it.
+
+```sh
+uv run https://brain.new/docs/langchain-memory.py
+```
+
+This standalone [Python demo](https://brain.new/docs/langchain-memory.py) runs locally with a scripted model and no API key. It does not connect the Hermes plugin. [Install the plugin](#install). Use `uv` with Python 3.12+ on macOS, Linux or WSL 2.
+
+The demo edits the order. With a workspace invitation, try a follow-up in Hermes.
 
 > Deliver the walnut desk to Harbour Lane. Ring twice.
 >
@@ -9,7 +20,7 @@ The driver needs two words from each message. **Mill Road. Ring twice.**
 Ask Hermes about the desk in a new terminal chat. Brain finds matching messages
 in your workspace so Hermes can quote them with citations.
 
-You need a workspace invitation. For memory on your own device, use
+For memory on your own device, use
 [local memory for Hermes](https://github.com/dakshbhatia/hermes-brain-local-memory).
 
 ## Install
