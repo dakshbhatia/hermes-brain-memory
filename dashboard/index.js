@@ -5,6 +5,7 @@
   const h = React.createElement;
   const messages = {
     connected: "Brain is connected. Open a new personal Hermes CLI chat.",
+    refused: "This profile’s access to Brain has ended, and this profile cannot connect again. Set up Brain in a new Hermes profile and ask your workspace operator for a new invitation.",
     disabled: "Brain is configured and turned off in this profile.",
     denied: "Brain access was declined.",
     expired: "This Brain approval expired.",
@@ -31,7 +32,7 @@
         }
         if (!mounted) return;
         setResult(update);
-        timer = setTimeout(() => check(false), update.status === "connected" ? 30000 : 3000);
+        timer = setTimeout(() => check(false), ["connected", "refused"].includes(update.status) ? 30000 : 3000);
       }
       check(attempt > 0);
       return () => { mounted = false; clearTimeout(timer); };
