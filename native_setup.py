@@ -179,6 +179,7 @@ def accept(root, data):
     client.brief("Brain agent connection check")
     write(connection, settings)
     write(path, binding)
+    (root / "access-refused").unlink(missing_ok=True)
     return binding
 
 
@@ -246,6 +247,14 @@ EARLIER_PROVIDERS = {
               "brain.py": "ceccbfb5ead19e592f7b0347b4b2ea5a48fb3bdc2c585056b9a10092dcdecbf6",
               "brain-native-provider": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
               "plugin.yaml": "d71529aa1ccfaa3e74e1b4ba3c604b336097a5e785bf97d1273e072ed40fab35"},
+    "0.3.7": {"__init__.py": "59268e540ff698b1b517916bc869c4640c9073964fe5100632f11719b9f126c8",
+              "brain.py": "ceccbfb5ead19e592f7b0347b4b2ea5a48fb3bdc2c585056b9a10092dcdecbf6",
+              "brain-native-provider": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+              "plugin.yaml": "7f052302b403217d9ed9cb4ff4207549179fc3679252a5edc3d64170e9f5570a"},
+    "0.3.8": {"__init__.py": "7a258d172d49353e1200caca79fd47251bf658f6c10d2f9262ed3ab1de00c800",
+              "brain.py": "ceccbfb5ead19e592f7b0347b4b2ea5a48fb3bdc2c585056b9a10092dcdecbf6",
+              "brain-native-provider": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+              "plugin.yaml": "36be5bf1815cd57dc8bdbee4d7c5db1b61700952c8e94f3ed64e9fed4e1b56b6"},
 }
 BYTECODE = re.compile(r"(__init__|brain)\.[A-Za-z0-9_.-]+\.pyc")
 
@@ -274,7 +283,7 @@ def publish_provider(root):
     directory = root.parent / "plugins/brain"
     files = {"__init__.py": (PLUGIN / "provider/__init__.py").read_bytes(),
              "brain.py": (PLUGIN / "runtime.py").read_bytes(), "brain-native-provider": b"1\n",
-             "plugin.yaml": b"name: brain\nversion: 0.3.7\nkind: backend\n"}
+             "plugin.yaml": b"name: brain\nversion: 0.3.9\nkind: backend\n"}
     if directory.exists() or directory.is_symlink():
         if not (directory.is_symlink() or not directory.is_dir()
                 or any((directory / k).is_symlink() or not (directory / k).is_file()
@@ -346,7 +355,10 @@ def setup(*, poll=False, retry=False, launch=False):
         bound = (root / "brain-binding.json").is_file() or (root.parent / "plugins/brain/brain-binding.json").is_file()
         if bound and not pending.is_file():
             refresh_provider(root)
-            return {"status": "connected" if active == "brain" else "disabled"}
+            if active != "brain":
+                return {"status": "disabled"}
+            # The provider leaves this empty file when Brain answered its last save or read with 401.
+            return {"status": "refused" if (root / "access-refused").is_file() else "connected"}
         if active not in ("", "brain", "default", "builtin", "built-in", "none"):
             return {"status": "other_provider"}
         state = request_state(root, retry)

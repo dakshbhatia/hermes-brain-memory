@@ -27,7 +27,7 @@ For memory on your own device, use
 
 Use a personal Hermes profile on macOS or Linux with in-process plugins and the
 Hermes web dashboard. This command uses the Hermes plugin manager and pins the
-[v0.3.7 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.7)
+[v0.3.9 release](https://github.com/dakshbhatia/hermes-brain-memory/releases/tag/v0.3.9)
 by commit.
 
 Enabling the plugin starts a [network check](#network-access-and-stored-data)
@@ -36,8 +36,11 @@ runs a private issuer, set `BRAIN_PAIRING_ISSUER` to its HTTPS origin before
 starting Hermes. Local development also supports HTTP on `127.0.0.1`.
 
 ```sh
-hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref 060de3c249431a363d7fa3440bf479b8b4573b6c --enable
+hermes plugins install https://github.com/dakshbhatia/hermes-brain-memory.git --ref 84640447acd55d63b13b19d30278e2f7f8750ec5 --enable
 ```
+
+In a new profile, wait for Hermes to finish installing its default plugins.
+This can take more than two minutes, even after Brain says “Installed”.
 
 For a named profile, put `--profile NAME` before `plugins`. Use that profile for
 the dashboard and chat. If another external memory provider is active, decide
@@ -60,15 +63,17 @@ matching quotes to your Hermes model.
 Once the issuer confirms the connection, start `hermes --cli chat` in the foreground.
 Send the two messages above one at a time. Wait for each reply.
 
-Start a new chat in the same profile and ask Hermes to cite the messages it uses.
+Start a new chat in the same profile. Ask for the sources in the same turn.
 
 > Where should the walnut desk go instead? What should the driver do at the door?
+> Open each source with `brain_source` and quote the saved words.
 
 “Walnut desk” helps Brain find the order. “Instead” helps it find the change.
 If you get just the first quote, ask “What did I say instead?”
 
-Your model decides how to use the quotes. Check the address against the second
-message and the instruction to ring twice against the first.
+Your model decides whether to open each source. If you see **excerpt**, Hermes
+could not verify the whole message. Check the address against the second message
+and the instruction to ring twice against the first.
 
 ## Control what gets saved
 
@@ -79,8 +84,9 @@ The SDK usage switch leaves the workspace connected.
   group chats, bot messages, slash commands, delegated runs and unattended jobs.
   A hard interruption can leave a message unsaved. Brain filters automatic reminders
   from Hermes and can skip a message that starts with the same words.
-- **Replies.** Saving Hermes’s final replies is off by default. To include them,
-  set `BRAIN_SAVE_REPLIES=1` in your profile.
+- **Replies.** A workspace invitation allows Brain to save only your prompts.
+  Reply capture is off by default. Turn on `BRAIN_SAVE_REPLIES` only with a
+  separate app key that permits saving replies.
 - **Attachments.** Brain saves the words you type with a picture or file. For `@file:`,
   it gets the name you typed and skips the file contents.
 - **Undo.** Brain can remove restored attachment lines when the picture or recording
@@ -90,6 +96,12 @@ The SDK usage switch leaves the workspace connected.
 
 Undoing a message in Hermes leaves the original in Brain. To erase it, ask your
 workspace operator to use the event ID with `/v1/forget` and `mode=erase`.
+
+## Connect again after access ends
+
+If the log says access has ended for an invited profile, install the plugin
+in a new Hermes profile. Start its dashboard, ask your operator for a new
+invitation to that profile, then choose **Add Brain** and approve.
 
 ## Disconnect
 
@@ -112,9 +124,10 @@ provider under `$HERMES_HOME/plugins/brain/` and asks Hermes to select it for th
 **During a chat**, the provider uses text from an eligible prompt to search the
 approved Brain API. It puts up to 2,048 UTF-8 bytes of cited text into the model’s
 context. After the turn, it sends your message to Brain for storage.
-If you enabled reply capture, the provider can save the final reply after saving
-your prompt. If the network leaves the outcome of a save unknown, Brain never
-retries it automatically.
+With `BRAIN_SAVE_REPLIES=1`, the provider can also send the final reply to Brain
+after saving your prompt. Brain refuses to save replies on an invitation.
+If the network leaves the outcome of a save unknown, Brain never retries it
+automatically. Check the saved messages before sending again.
 
 The provider redacts credential patterns it recognizes before those requests.
 Other personal information can remain in the message. The approved workspace and
@@ -131,7 +144,7 @@ includes a portable Git bundle of the same commit and its SHA-256 checksum.
 
 ## Hermes Marketplace status
 
-Version 0.3.7 stores the approval files in your personal Hermes profile. The
+Version 0.3.9 stores the approval files in your personal Hermes profile. The
 [official catalog’s credential policy](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md#admission-policy)
 requires Hermes to manage credentials for listed plugins. The
 [upstream request](https://github.com/NousResearch/hermes-agent/issues/105377#issuecomment-7434346222)

@@ -293,8 +293,17 @@ _NEXT_STEP = {
     for code in codes.split()
 }
 
+_TYPES = frozenset("authentication conflict internal invalid_request not_found permission rate_limit unavailable".split())
+
+_REQUEST_ID = re.compile(r"req_[0-9A-HJKMNP-TV-Z]{26}")
+
+_OWN_CODE = re.compile(r"http_[1-5][0-9]{2}|not_found|hook_job_invalid")
+
+def _known_code(code):
+    return isinstance(code, str) and (code in _NEXT_STEP or bool(_OWN_CODE.fullmatch(code)))
+
 def _refusal(status, raw, key):
-    """Only bounded identifiers may cross into terminal or MCP output."""
+    """The printed label, then the code for the caller to compare. Only the label may reach output."""
     try:
         body = json.loads(raw[:65536].decode("utf-8"))
     except (ValueError, RecursionError):
@@ -307,11 +316,14 @@ def _refusal(status, raw, key):
         return None
 
     code = identifier("code")
-    label = f"HTTP {status}" + (f" {code}" if code else "")
-    for name in ("type", "request_id"):
-        value = identifier(name)
-        if value:
-            label += f" {name}={value}"
+    label = f"HTTP {status}"
+    if isinstance(body, dict):
+        if body.get("code") is not None:
+            label += f" {code}" if _known_code(code) else " code=withheld"
+        for name, known in (("type", _TYPES.__contains__), ("request_id", _REQUEST_ID.fullmatch)):
+            if body.get(name) is not None:
+                value = identifier(name)
+                label += f" {name}={value if value and known(value) else 'withheld'}"
     return label, code
 
 @dataclass(frozen=True, repr=False)
@@ -496,9 +508,13 @@ def connection_settings(path, scope):
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as handle:
             info = os.fstat(handle.fileno())
-            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
-                    or info.st_mode & 0o077 or info.st_size > 8192):
-                raise ValueError
+            # The word tells the Hermes provider which cause it was. The message below stays the same.
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+                raise ValueError("file")
+            if info.st_mode & 0o077:
+                raise ValueError("access")
+            if info.st_size > 8192:
+                raise ValueError("size")
             data = json.loads(handle.read(8193))
         if isinstance(data, dict) and set(data) == {"origin", "credential", "brain_id", "connection_id"}:
             # scripts/application_memory_preview.py issues this shape. Person/project
@@ -506,7 +522,7 @@ def connection_settings(path, scope):
             data = {"BRAIN_API_BASE_URL": data["origin"], "BRAIN_API_KEY": data["credential"]}
         if (not isinstance(data, dict) or not {"BRAIN_API_BASE_URL", "BRAIN_API_KEY"} <= set(data)
                 or set(data) - set(Settings.NAMES) or not all(isinstance(v, str) for v in data.values())):
-            raise ValueError
+            raise ValueError("fields")
     except (ValueError, UnicodeError, OSError, RecursionError):
         raise BrainError("Use an owner-only JSON connection file (chmod 600) containing BRAIN_API_BASE_URL "
                          "and BRAIN_API_KEY, optionally BRAIN_PERSON and BRAIN_PROJECT.") from None
